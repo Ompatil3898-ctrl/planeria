@@ -64,9 +64,10 @@ await anon("coupons/validate",{code:"PLANERIA10",subtotalInr:60},400);
 const review=await user("catalog/"+p.slug,{rating:4,title:"Great plant",comment:"Healthy and happy"},201);
 assert.equal(review.review.verifiedPurchase,false);
 const updateStock=(stock)=>admin("admin/plants",{plantId,variantUpdates:[{variantId,priceInr:variant.priceInr,stock}]},200,"PATCH");
-const order={items:[{variantId,qty:1}],address,paymentMethod:"NURSERY_PICKUP",expectedTotal:variant.priceInr};
+const order={items:[{variantId,qty:1}],address:{fullName:address.fullName,phone:address.phone},paymentMethod:"NURSERY_PICKUP",expectedTotal:variant.priceInr};
 await user("orders",{...order,items:[...order.items,...order.items]},400);
 await user("orders",{...order,expectedTotal:1},409);
+await other("orders",{...order,paymentMethod:"PAY_ON_DELIVERY"},400);
 await updateStock(1);
 try{
  const results=await Promise.all([user("orders",order,0),other("orders",order,0)]);
@@ -75,6 +76,7 @@ try{
  assert.equal(winner.shippingInr,0);
  const stock=async()=> (await anon("catalog/"+p.slug)).plant.variants[0].stock;
  assert.equal(await stock(),0);
+ await admin("admin/orders",{orderId:winner.id,status:"shipped"},409,"PATCH");
  const cancel=()=>admin("admin/orders",{orderId:winner.id,status:"cancelled"},200,"PATCH");
  await Promise.all([cancel(),cancel()]);
  assert.equal(await stock(),1);

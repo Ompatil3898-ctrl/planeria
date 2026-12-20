@@ -54,7 +54,19 @@ export async function GET(request: Request) {
   });
 }
 
-const PlaceOrderSchema = z.object({
+const Contact = z.object({
+    fullName: z.string().trim().min(2).max(80),
+    phone: z.string().trim().regex(/^(?:\+?91[ -]?)?[6-9]\d{9}$/),
+});
+const DeliveryAddress = Contact.extend({
+    line1: z.string().trim().min(4).max(160),
+    line2: z.string().trim().max(160).optional(),
+    city: z.string().trim().min(2).max(80),
+    state: z.string().trim().min(2).max(80),
+    pincode: z.string().trim().regex(/^[1-9]\d{5}$/),
+});
+
+const BaseOrder = z.object({
   items: z
     .array(
       z.object({
@@ -64,22 +76,15 @@ const PlaceOrderSchema = z.object({
     )
     .min(1)
     .max(50),
-  address: z.object({
-    fullName: z.string().trim().min(2).max(80),
-    phone: z.string().trim().regex(/^(?:\+?91[ -]?)?[6-9]\d{9}$/),
-    line1: z.string().trim().min(4).max(160),
-    line2: z.string().trim().max(160).optional(),
-    city: z.string().trim().min(2).max(80),
-    state: z.string().trim().min(2).max(80),
-    pincode: z.string().trim().regex(/^[1-9]\d{5}$/),
-  }),
   expectedTotal: z.number().int().nonnegative().optional(),
-  paymentMethod: z
-    .enum(["PAY_ON_DELIVERY", "NURSERY_PICKUP"])
-    .default("PAY_ON_DELIVERY"),
   couponCode: z.string().trim().max(32).optional(),
   notes: z.string().trim().max(300).optional(),
 });
+
+const PlaceOrderSchema = z.union([
+  BaseOrder.extend({ paymentMethod: z.literal("NURSERY_PICKUP"), address: Contact }),
+  BaseOrder.extend({ paymentMethod: z.literal("PAY_ON_DELIVERY").default("PAY_ON_DELIVERY"), address: DeliveryAddress }),
+]);
 
 export async function POST(request: Request) {
   await ensureSeeded();
@@ -135,7 +140,7 @@ export async function POST(request: Request) {
     parsed = PlaceOrderSchema.parse(JSON.parse(rawBody));
   } catch {
     return NextResponse.json(
-      { error: "Please verify your delivery address and cart items." },
+      { error: "Check the contact details, delivery information and items in your cart." },
       { status: 400 }
     );
   }

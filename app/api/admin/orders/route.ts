@@ -33,6 +33,8 @@ export async function PATCH(request: Request) {
   const result = await db.transaction(async tx => {
     const [order] = await tx.select().from(orders).where(eq(orders.id,parsed.orderId)).for("update");
     if(!order) return {error:"Order not found",status:404} as const;
+    if (order.paymentMethod === "NURSERY_PICKUP" && parsed.status === "shipped")
+      return {error:"Pickup orders cannot be shipped",status:409} as const;
     if(["delivered","cancelled"].includes(order.status) && parsed.status!==order.status)
       return {error:"Completed orders cannot be reopened",status:409} as const;
     if(order.status!=="cancelled" && parsed.status==="cancelled"){

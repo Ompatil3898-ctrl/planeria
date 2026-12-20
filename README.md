@@ -31,3 +31,5 @@ TEST_ORIGIN=http://localhost:3000 node --env-file=.env.local tests/flows.mjs
 ```
 
 The tests create customers, chat messages, a review and an order. They exercise authentication, authorization, cart persistence, coupons, images, simultaneous purchases and cancellation. Do not point the local instance at production data.
+
+For browser checks, install Playwright locally with `npm install --no-save --package-lock=false playwright@1.62.1` and `npx playwright install chromium`. With the same disposable test server running, use `TEST_ORIGIN=http://localhost:3000 node tests/storefront.mjs`. This creates two additional customers and orders to verify pickup on mobile and delivery on desktop.

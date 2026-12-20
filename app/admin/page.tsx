@@ -60,7 +60,8 @@ interface AdminOverviewData {
     paymentMethod: string;
     totalInr: number;
     createdAt: string;
-    address: { line1: string; city: string; state: string; pincode: string };
+    notes: string | null;
+    address: { line1: string; line2?: string; city: string; state: string; pincode: string };
     items: Array<{ id: string; plantName: string; potSize: string; qty: number }>;
   }>;
   customers: Array<{
@@ -626,9 +627,13 @@ export default function AdminPortalPage() {
                           {ord.orderNumber} · {ord.customerName}
                         </p>
                         <p className="text-[#f5efe2]/60">
-                          {ord.customerEmail} · {ord.customerPhone} ·{" "}
-                          {ord.address.city}, {ord.address.pincode}
+                          {ord.customerEmail} · {ord.customerPhone}
                         </p>
+                        <p className="mt-2 break-words">
+                          {ord.paymentMethod === "NURSERY_PICKUP" ? "Pickup at nursery" :
+                            [ord.address.line1, ord.address.line2, ord.address.city, ord.address.state, ord.address.pincode].filter(Boolean).join(", ")}
+                        </p>
+                        {ord.notes && <p className="mt-2 break-words text-[#ffc48c]">{ord.notes}</p>}
                         <p className="mt-1 text-[#95d5b2]">
                           Items:{" "}
                           {ord.items
@@ -657,9 +662,9 @@ export default function AdminPortalPage() {
                             "shipped",
                             "delivered",
                             "cancelled",
-                          ].map((s) => (
+                          ].filter(s => ord.paymentMethod !== "NURSERY_PICKUP" || s !== "shipped").map((s) => (
                             <option key={s} value={s}>
-                              {s.toUpperCase()}
+                              {ord.paymentMethod === "NURSERY_PICKUP" && s === "delivered" ? "COLLECTED" : s.toUpperCase()}
                             </option>
                           ))}
                         </select>

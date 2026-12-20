@@ -368,8 +368,9 @@ function AccountPortalContent() {
                     ))}
                   </ul>
                   <p className="mt-3 text-[11px] text-[#f5efe2]/55">
-                    Delivering to: {ord.address.line1}, {ord.address.city},{" "}
-                    {ord.address.state} — {ord.address.pincode}
+                    {ord.paymentMethod === "NURSERY_PICKUP"
+                      ? "Nursery pickup · Use chat for pickup details."
+                      : [ord.address.line1, ord.address.city, ord.address.state, ord.address.pincode].join(", ")}
                   </p>
                 </div>
               );

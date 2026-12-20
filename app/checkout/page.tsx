@@ -50,6 +50,7 @@ export default function CheckoutPage() {
   const [placing, setPlacing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const pickup = paymentMethod === "NURSERY_PICKUP";
   const subtotal = cart.reduce((s, i) => s + i.priceInr * i.qty, 0);
 
   useEffect(() => {
@@ -111,13 +112,13 @@ export default function CheckoutPage() {
       router.push("/login");
       return;
     }
-    if (!/^[1-9]\d{5}$/.test(pincode.trim()) || !/^(?:\+?91[ -]?)?[6-9]\d{9}$/.test(phone.trim())) {
-      setErrorMsg("Enter a 10-digit Indian mobile number and a 6-digit PIN code.");return;
+    if ((!pickup && !/^[1-9]\d{5}$/.test(pincode.trim())) || !/^(?:\+?91[ -]?)?[6-9]\d{9}$/.test(phone.trim())) {
+      setErrorMsg(pickup ? "Enter a 10-digit Indian mobile number." : "Enter a 10-digit Indian mobile number and a 6-digit PIN code.");return;
     }
     setErrorMsg(null);
     setPlacing(true);
     try {
-      if (saveAddress && savedAddresses.length === 0) {
+      if (!pickup && saveAddress && savedAddresses.length === 0) {
         await fetch("/api/addresses", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -141,7 +142,7 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           expectedTotal: total,
           items: cart.map((i) => ({ variantId: i.variantId, qty: i.qty })),
-          address: { fullName, phone, line1, line2, city, state, pincode },
+          address: pickup ? { fullName, phone } : { fullName, phone, line1, line2, city, state, pincode },
           paymentMethod,
           couponCode: couponCode || undefined,
           notes: notes || undefined,
@@ -203,7 +204,7 @@ export default function CheckoutPage() {
             Sign In to Confirm Your Order
           </h2>
           <p className="mt-2 text-xs text-[#f5efe2]/75">
-            Your cart items are preserved. Sign in with Gmail / email to save your delivery address and track your order live.
+            Your cart items are preserved. Sign in with your email to save your delivery address and track your order live.
           </p>
           <div className="mt-5 flex justify-center gap-3">
             <Link
@@ -223,8 +224,70 @@ export default function CheckoutPage() {
       ) : (
         <form onSubmit={handlePlaceOrder} className="mt-8 grid gap-8 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-8">
+            {/* Fulfillment */}
+            <div className="rounded-3xl border border-[#f5efe2]/12 bg-[#0b120e] p-6">
+              <p className="text-sm font-semibold text-[#f5efe2]">
+                Delivery or pickup
+              </p>
+              <p className="mt-1 text-xs text-[#f5efe2]/60">
+                Pay when you receive your order. For pickup, confirm the location and collection time in the nursery chat.
+              </p>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  aria-pressed={!pickup}
+                  onClick={() => { setErrorMsg(null); setPaymentMethod("PAY_ON_DELIVERY"); }}
+                  className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-left ${
+                    paymentMethod === "PAY_ON_DELIVERY"
+                      ? "border-[#95d5b2] bg-[#132219]"
+                      : "border-[#f5efe2]/15 bg-[#060907]"
+                  }`}
+                >
+                  <Truck className="mt-0.5 h-5 w-5 text-[#95d5b2]" />
+                  <div>
+                    <p className="text-xs font-bold text-[#f5efe2]">
+                      Pay on Delivery (COD / Doorstep UPI)
+                    </p>
+                    <p className="mt-1 text-[11px] text-[#f5efe2]/65">
+                      Free delivery on orders of ₹499 or more after discounts.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  aria-pressed={pickup}
+                  onClick={() => { setErrorMsg(null); setPaymentMethod("NURSERY_PICKUP"); }}
+                  className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-left ${
+                    paymentMethod === "NURSERY_PICKUP"
+                      ? "border-[#95d5b2] bg-[#132219]"
+                      : "border-[#f5efe2]/15 bg-[#060907]"
+                  }`}
+                >
+                  <Store className="mt-0.5 h-5 w-5 text-[#ffc48c]" />
+                  <div>
+                    <p className="text-xs font-bold text-[#f5efe2]">
+                      Nursery Station Pickup (Free)
+                    </p>
+                    <p className="mt-1 text-[11px] text-[#f5efe2]/65">
+                      Reserve your plants &amp; collect directly from Planeria Station.
+                    </p>
+                  </div>
+                </button>
+              </div>
+
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Optional care or delivery instructions (e.g., call before arrival)..."
+                className="mt-4 w-full rounded-xl border border-[#f5efe2]/15 bg-[#060907] px-3.5 py-2.5 text-xs text-[#f5efe2]"
+              />
+            </div>
+
             {/* Saved Addresses */}
-            {savedAddresses.length > 0 && (
+            {!pickup && savedAddresses.length > 0 && (
               <div className="rounded-3xl border border-[#f5efe2]/12 bg-[#0b120e] p-5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#95d5b2]">
                   Saved Delivery Addresses
@@ -261,7 +324,7 @@ export default function CheckoutPage() {
             <div className="rounded-3xl border border-[#f5efe2]/12 bg-[#0b120e] p-6">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#f5efe2]">
                 <MapPin className="h-4 w-4 text-[#95d5b2]" />
-                <span>Delivery Address</span>
+                <span>{pickup ? "Pickup contact" : "Delivery address"}</span>
               </div>
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -279,6 +342,7 @@ export default function CheckoutPage() {
                   placeholder="Phone Number (+91 ...)"
                   className="rounded-xl border border-[#f5efe2]/15 bg-[#060907] px-3.5 py-2.5 text-xs text-[#f5efe2]"
                 />
+                {!pickup && <>
                 <input
                   required
                   value={line1}
@@ -315,9 +379,10 @@ export default function CheckoutPage() {
                     className="rounded-xl border border-[#f5efe2]/15 bg-[#060907] px-3.5 py-2.5 text-xs text-[#f5efe2]"
                   />
                 </div>
+                </>}
               </div>
 
-              <label className="mt-4 flex items-center gap-2 text-xs text-[#f5efe2]/75">
+              {!pickup && <label className="mt-4 flex items-center gap-2 text-xs text-[#f5efe2]/75">
                 <input
                   type="checkbox"
                   checked={saveAddress}
@@ -325,67 +390,7 @@ export default function CheckoutPage() {
                   className="accent-[#95d5b2]"
                 />
                 Save this address to my Customer Portal
-              </label>
-            </div>
-
-            {/* Fulfillment / Offline Payment Selection (Online Gateway deferred per user request) */}
-            <div className="rounded-3xl border border-[#f5efe2]/12 bg-[#0b120e] p-6">
-              <p className="text-sm font-semibold text-[#f5efe2]">
-                Order Confirmation Mode
-              </p>
-              <p className="mt-1 text-xs text-[#f5efe2]/60">
-                Online payment gateway integration is reserved for phase 2. Place your order seamlessly with zero upfront payment.
-              </p>
-
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("PAY_ON_DELIVERY")}
-                  className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-left ${
-                    paymentMethod === "PAY_ON_DELIVERY"
-                      ? "border-[#95d5b2] bg-[#132219]"
-                      : "border-[#f5efe2]/15 bg-[#060907]"
-                  }`}
-                >
-                  <Truck className="mt-0.5 h-5 w-5 text-[#95d5b2]" />
-                  <div>
-                    <p className="text-xs font-bold text-[#f5efe2]">
-                      Pay on Delivery (COD / Doorstep UPI)
-                    </p>
-                    <p className="mt-1 text-[11px] text-[#f5efe2]/65">
-                      Inspect live foliage at your doorstep before paying.
-                    </p>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("NURSERY_PICKUP")}
-                  className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-left ${
-                    paymentMethod === "NURSERY_PICKUP"
-                      ? "border-[#95d5b2] bg-[#132219]"
-                      : "border-[#f5efe2]/15 bg-[#060907]"
-                  }`}
-                >
-                  <Store className="mt-0.5 h-5 w-5 text-[#ffc48c]" />
-                  <div>
-                    <p className="text-xs font-bold text-[#f5efe2]">
-                      Nursery Station Pickup (Free)
-                    </p>
-                    <p className="mt-1 text-[11px] text-[#f5efe2]/65">
-                      Reserve your plants &amp; collect directly from Planeria Station.
-                    </p>
-                  </div>
-                </button>
-              </div>
-
-              <textarea
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Optional care or delivery instructions (e.g., call before arrival)..."
-                className="mt-4 w-full rounded-xl border border-[#f5efe2]/15 bg-[#060907] px-3.5 py-2.5 text-xs text-[#f5efe2]"
-              />
+              </label>}
             </div>
           </div>
 
