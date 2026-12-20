@@ -65,13 +65,9 @@ body {
 }
 
 #catalog,#supplies {scroll-margin-top: 3.8rem}
-.hero-photo{position:absolute;inset:0 0 0 27%;background-size:cover;background-position:center;animation:grow-in 1.5s cubic-bezier(.2,.65,.3,1) both}
-.canopy{opacity:.54;mask-image:linear-gradient(145deg,#000 2%,transparent 63%,#0008)}
-.hero-shade{background:linear-gradient(90deg,#07110cf5 0%,#07110c 26%,#07110cbb 44%,#07110c05 78%),linear-gradient(0deg,#07110ce6,transparent 45%,#06130844)}
+.hero-photo{position:absolute;inset:0 0 0 27%;background-size:cover;background-position:center;}
 .hero-copy{position:relative;z-index:3;display:flex;align-items:flex-start;flex-direction:column;justify-content:center;height:100%;max-width:1280px;margin:auto;padding:3rem 2rem}
 .eyebrow{font-size:11px;letter-spacing:.22em;color:#c6e7b8;text-transform:uppercase;font-weight:700}
-.hero-copy h1{font:500 clamp(72px,8.5vw,130px)/1 var(--font-antonio);text-transform:uppercase;letter-spacing:-.05em;margin:24px 0}
-.hero-copy em{font:italic 1.05em/.95 Georgia,serif;letter-spacing:-.067em;text-transform:none;color:#d2e9a7}
 .intro{font-size:clamp(15px,1.25vw,18px);width:min(93%,420px);color:#f5efe2da;line-height:1.65}
 .shop-action{display:flex;align-items:center;gap:32px;padding:17px 25px;background:#d2e9a7;color:#102016;font-size:14px;border-radius:36px;cursor:pointer;font-weight:700;margin-top:32px;transition:background .3s,scale .3s}
 .shop-action:hover{background:#fff3d9;scale:1.035}
@@ -88,7 +84,6 @@ body {
 article img{transition:transform .65s cubic-bezier(.2,.6,.3,1)}
 article button:active{scale:.94}
 button:focus-visible,a:focus-visible{outline:2px solid #d2e9a7;outline-offset:3px}
-@keyframes grow-in{from{opacity:.25;transform:scale(1.13)}to{opacity:1;transform:scale(1)}}
 @keyframes rise{from{opacity:0;translate:0 25px;filter:blur(5px)}to{opacity:1;translate:0 0;filter:blur(0)}}
 @keyframes drawer-in{from{translate:100% 0}to{translate:0 0}}
 @keyframes pulse-heart{50%{scale:1.45;rotate:-12deg}}
@@ -103,7 +98,6 @@ article,.collection-links a,section h2{animation:rise linear both;animation-time
 }
 }
 @media(max-width:760px){
-.hero-photo{inset:0}.hero-shade{background:linear-gradient(90deg,#06120cd6,#09110930),linear-gradient(0deg,#06110ae6,transparent 65%,#06110a70)}
 .hero-copy{padding:0 23px 48px}.hero-copy h1{font-size:clamp(50px,13.7vw,83px);margin:20px 0}.intro{font-size:14px;max-width:330px}.eyebrow{font-size:9px}
 .scene-picker{bottom:90px;left:24px;right:auto;display:flex;flex-direction:row-reverse;align-items:center;gap:16px}.scene-picker button{width:36px;height:36px}.scene-picker a{font-size:18px;margin:0}
 .collection-links{padding:28px 16px 0;gap:10px;grid-template-columns:1fr}.collection-links a{min-height:126px}.collection-links span{font-size:24px}

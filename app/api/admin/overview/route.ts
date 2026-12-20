@@ -65,7 +65,7 @@ export async function GET(request: Request) {
   );
 
   const revenueInr = allOrders
-    .filter((o) => o.status !== "cancelled")
+    .filter((o) => o.status === "delivered" && o.paymentStatus === "collected")
     .reduce((acc, o) => acc + o.totalInr, 0);
 
   return NextResponse.json({

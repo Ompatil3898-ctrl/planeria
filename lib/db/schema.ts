@@ -347,3 +347,11 @@ export const emailOutbox = pgTable("email_outbox", {
   status: text("status").notNull().default("sent"),
   createdAt: timestamp("created_at", {withTimezone: true}).notNull(),
 });
+
+export const gardenPreferences = pgTable("garden_preferences", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  light: text("light").notNull(),
+  easy: boolean("easy").notNull(),
+  petSafe: boolean("pet_safe").notNull(),
+  budget: integer("budget").notNull(),
+});

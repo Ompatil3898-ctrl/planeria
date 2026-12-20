@@ -2,7 +2,8 @@
 import ProductPhoto from "@/components/ProductPhoto";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import {RecordView} from "./Garden";
+import { useRouter,useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -40,7 +41,9 @@ export default function PlantDetailView({
   initialReviews: ReviewItem[];
 }) {
   const router = useRouter();
-  const defaultIdx = Math.max(
+  const requested = useSearchParams().get("variant");
+  const requestedIndex = plant.variants.findIndex(v => v.id === requested);
+  const defaultIdx = requestedIndex >= 0 ? requestedIndex : Math.max(
     0,
     plant.variants.findIndex((v) => v.isDefault)
   );
@@ -125,6 +128,7 @@ export default function PlantDetailView({
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-24 pt-24 sm:px-8">
+      <RecordView plantId={plant.id}/>
       <Link
         href="/#catalog"
         className="inline-flex items-center gap-2 text-xs font-medium text-[#95d5b2] hover:underline"

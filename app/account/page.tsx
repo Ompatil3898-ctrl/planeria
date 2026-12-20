@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountGarden,BuyAgain } from "@/components/Garden";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -21,6 +22,7 @@ import { usePlaneriaStore } from "@/lib/store/cart-store";
 import DevMailPreviewBox from "@/components/DevMailPreviewBox";
 
 interface OrderItemRow {
+  variantId:string;
   id: string;
   plantName: string;
   scientificName: string;
@@ -156,7 +158,7 @@ function AccountPortalContent() {
       body: JSON.stringify({
         label: newLabel,
         fullName: user.name,
-        phone: newPhone || user.phone || "9999999999",
+        phone: newPhone || user.phone,
         line1: newLine1,
         city: newCity,
         state: newState,
@@ -170,7 +172,7 @@ function AccountPortalContent() {
       setNewPin("");
       showToast("Delivery address saved");
       loadAccountData();
-    }
+    }else showToast("Check the address, Indian mobile number and PIN code.");
   };
 
   const handleDeleteAddress = async (id: string) => {
@@ -220,7 +222,7 @@ function AccountPortalContent() {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#f5efe2]/10 pb-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#95d5b2]">
-            Customer Portal · {user.role.toUpperCase()}
+            My Planeria · {user.role.toUpperCase()}
           </p>
           <h1 className="font-display mt-1 text-4xl uppercase sm:text-5xl">
             Welcome, {user.name}
@@ -265,6 +267,7 @@ function AccountPortalContent() {
       </div>
 
       {/* Email Verification Alert */}
+      <AccountGarden/>
       {mailMode !== "disabled" && !user.emailVerified && (
         <div className="mt-6 rounded-2xl border border-amber-400/35 bg-amber-500/10 p-4 text-xs text-amber-100">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -303,7 +306,10 @@ function AccountPortalContent() {
             </div>
           ) : (
             orders.map((ord) => {
-              const activeIdx = STEPS.indexOf(ord.status);
+              const pickup=ord.paymentMethod==="NURSERY_PICKUP";
+              const steps=pickup?STEPS.filter(s=>s!=="shipped"):STEPS;
+              const activeIdx = steps.indexOf(ord.status);
+              const label=(s:string)=>pickup&&s==="delivered"?"collected":s;
               return (
                 <div
                   key={ord.id}
@@ -323,7 +329,7 @@ function AccountPortalContent() {
                     </div>
                     <div className="text-right">
                       <span className="rounded-full border border-[#95d5b2]/35 bg-[#13221a] px-3 py-1 text-[11px] font-semibold uppercase text-[#95d5b2]">
-                        {ord.status}
+                        {label(ord.status)}
                       </span>
                       <p className="mt-1 text-base font-bold text-[#f5efe2]">
                         ₹{ord.totalInr}
@@ -333,8 +339,8 @@ function AccountPortalContent() {
 
                   {/* Tracking Bar */}
                   {ord.status !== "cancelled" && (
-                    <div className="mt-4 grid grid-cols-5 gap-1.5 text-center text-[10px] uppercase tracking-wider">
-                      {STEPS.map((st, idx) => (
+                    <div className="mt-4 grid gap-1.5 text-center text-[9px] sm:text-[10px]" style={{gridTemplateColumns:"repeat("+steps.length+", minmax(0,1fr))"}}>
+                      {steps.map((st, idx) => (
                         <div key={st}>
                           <div
                             className={`h-1.5 rounded-full ${
@@ -350,7 +356,7 @@ function AccountPortalContent() {
                                 : "text-[#f5efe2]/35"
                             }`}
                           >
-                            {st}
+                            {label(st)}
                           </p>
                         </div>
                       ))}
@@ -367,6 +373,7 @@ function AccountPortalContent() {
                       </li>
                     ))}
                   </ul>
+                  <BuyAgain items={ord.items}/>
                   <p className="mt-3 text-[11px] text-[#f5efe2]/55">
                     {ord.paymentMethod === "NURSERY_PICKUP"
                       ? "Nursery pickup · Use chat for pickup details."

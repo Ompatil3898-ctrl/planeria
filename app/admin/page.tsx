@@ -1,5 +1,7 @@
 "use client";
 
+import Insights, { download } from "@/components/Insights";
+import { istDate } from "@/lib/insights";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -24,12 +26,7 @@ import { usePlaneriaStore } from "@/lib/store/cart-store";
 import type { PlantDTO } from "@/lib/store-queries";
 
 type AdminTab =
-  | "overview"
-  | "catalog"
-  | "orders"
-  | "chat"
-  | "customers"
-  | "sentinel";
+  "overview" | "catalog" | "orders" | "chat" | "customers" | "sentinel";
 
 interface AdminOverviewData {
   metrics: {
@@ -58,11 +55,23 @@ interface AdminOverviewData {
     customerPhone: string;
     status: string;
     paymentMethod: string;
+    paymentStatus: string;
     totalInr: number;
     createdAt: string;
     notes: string | null;
-    address: { line1: string; line2?: string; city: string; state: string; pincode: string };
-    items: Array<{ id: string; plantName: string; potSize: string; qty: number }>;
+    address: {
+      line1: string;
+      line2?: string;
+      city: string;
+      state: string;
+      pincode: string;
+    };
+    items: Array<{
+      id: string;
+      plantName: string;
+      potSize: string;
+      qty: number;
+    }>;
   }>;
   customers: Array<{
     id: string;
@@ -137,6 +146,11 @@ export default function AdminPortalPage() {
   const { user, loading: authLoading } = usePlaneriaAuth();
   const showToast = usePlaneriaStore((s) => s.showToast);
 
+  const [stockQuery, setStockQuery] = useState("");
+  const [stockMode, setStockMode] = useState("All stock");
+  const [orderQuery, setOrderQuery] = useState("");
+  const [stage, setStage] = useState("All statuses");
+  const [method, setMethod] = useState("All methods");
   const [tab, setTab] = useState<AdminTab>("overview");
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [threads, setThreads] = useState<ChatThread[]>([]);
@@ -152,7 +166,7 @@ export default function AdminPortalPage() {
   const [newStock, setNewStock] = useState(25);
   const [newLight, setNewLight] = useState("Bright Indirect");
   const [newWater, setNewWater] = useState("Once a week");
-  const [newImage,setNewImage] = useState("");
+  const [newImage, setNewImage] = useState("");
   const [newPetSafe, setNewPetSafe] = useState(false);
   const [newTagline, setNewTagline] = useState("");
 
@@ -166,11 +180,13 @@ export default function AdminPortalPage() {
   const [blockIpInput, setBlockIpInput] = useState("");
   const [blockReason, setBlockReason] = useState("");
 
-  const isAuthorized =
-    user && (user.role === "admin" || user.role === "staff");
+  const isAuthorized = user && (user.role === "admin" || user.role === "staff");
 
   const loadAdmin = async () => {
-    const res = await fetch("/api/admin/overview", { cache: "no-store" });
+    const res = await fetch("/api/admin/overview", { cache: "no-store" }).catch(
+      () => null,
+    );
+    if (!res?.ok) return showToast("Could not refresh dashboard");
     if (res.ok) {
       const json = (await res.json()) as AdminOverviewData;
       setData(json);
@@ -222,7 +238,8 @@ export default function AdminPortalPage() {
           Admin Clearance Required
         </h1>
         <p className="mt-2 text-xs text-[#f5efe2]/70">
-          This portal is protected by role-gated server authorization and Planeria Sentinel IDS.
+          This portal is protected by role-gated server authorization and
+          Planeria Sentinel IDS.
         </p>
         <div className="mt-6 flex justify-center gap-3">
           <Link
@@ -279,7 +296,7 @@ export default function AdminPortalPage() {
     plantId: string,
     variantId: string,
     priceInr: number,
-    stock: number
+    stock: number,
   ) => {
     const res = await fetch("/api/admin/plants", {
       method: "PATCH",
@@ -296,16 +313,34 @@ export default function AdminPortalPage() {
   };
 
   const handleDeletePlant = async (plantId: string, name: string) => {
-    const res = await fetch(`/api/admin/plants?id=${encodeURIComponent(plantId)}`, {
-      method: "DELETE",
-    });
+    if (
+      !window.confirm(
+        "Delete " + name + " from the catalog? You can hide it instead.",
+      )
+    )
+      return;
+    const res = await fetch(
+      `/api/admin/plants?id=${encodeURIComponent(plantId)}`,
+      {
+        method: "DELETE",
+      },
+    );
     if (res.ok) {
       showToast(`Deleted ${name}`);
       loadAdmin();
-    }
+    } else showToast("This product could not be deleted.");
   };
 
   const handleOrderStatus = async (orderId: string, status: string) => {
+    if (
+      ["cancelled", "delivered"].includes(status) &&
+      !window.confirm(
+        status === "cancelled"
+          ? "Cancel this order and return stock?"
+          : "Confirm handover and payment collection?",
+      )
+    )
+      return;
     const res = await fetch("/api/admin/orders", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -314,7 +349,7 @@ export default function AdminPortalPage() {
     if (res.ok) {
       showToast(`Order marked ${status}`);
       loadAdmin();
-    }
+    } else showToast("Could not update this order. Refresh and try again.");
   };
 
   const handleSendAdminReply = async (e: React.FormEvent) => {
@@ -323,7 +358,10 @@ export default function AdminPortalPage() {
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadId: activeThreadId, body: replyText.trim() }),
+      body: JSON.stringify({
+        threadId: activeThreadId,
+        body: replyText.trim(),
+      }),
     });
     if (res.ok) {
       const d = (await res.json()) as { message: ChatMessage };
@@ -365,6 +403,46 @@ export default function AdminPortalPage() {
     }
   };
 
+  const products = (data?.plants || []).filter((p) => {
+    const q = stockQuery.trim().toLowerCase();
+    if (
+      ![p.name, p.categoryName, ...p.variants.map((v) => v.sku)]
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    )
+      return false;
+    if (stockMode === "Low stock") return p.variants.some((v) => v.stock <= 10);
+    if (stockMode === "Sold out") return p.variants.some((v) => v.stock === 0);
+    if (stockMode === "Hidden") return !p.isActive;
+    if (stockMode === "Featured") return p.isFeatured;
+    return true;
+  });
+  const queue = (data?.orders || []).filter(
+    (o) =>
+      [
+        o.orderNumber,
+        o.customerName,
+        o.customerEmail,
+        o.customerPhone,
+        ...o.items.map((i) => i.plantName),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(orderQuery.toLowerCase().trim()) &&
+      (stage === "All statuses" || o.status === stage) &&
+      (method === "All methods" || method === o.paymentMethod),
+  );
+  async function toggle(plant: PlantDTO, field: "isActive" | "isFeatured") {
+    const r = await fetch("/api/admin/plants", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plantId: plant.id, [field]: !plant[field] }),
+    }).catch(() => null);
+    if (!r?.ok) return showToast("Could not update catalog");
+    await loadAdmin();
+    showToast("Catalog updated");
+  }
   const activeMessages = messages.filter((m) => m.threadId === activeThreadId);
 
   return (
@@ -373,10 +451,10 @@ export default function AdminPortalPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#f5efe2]/10 pb-5">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#dcc8ff]">
-            Admin Command &amp; Sentinel IDS (IDS-Only Module)
+            Nursery management
           </p>
           <h1 className="font-display mt-1 text-4xl uppercase sm:text-5xl">
-            Planeria Operations
+            Planeria operations
           </h1>
         </div>
 
@@ -410,42 +488,42 @@ export default function AdminPortalPage() {
 
       {!data ? (
         <div className="py-24 text-center text-sm text-[#95d5b2]">
-          Loading telemetry...
+          Loading the dashboard…
         </div>
       ) : (
         <div className="mt-8">
           {/* OVERVIEW */}
           {tab === "overview" && (
             <div className="space-y-8">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-3xl border border-[#f5efe2]/12 bg-[#0b120e] p-5">
-                  <p className="text-xs text-[#f5efe2]/60">Total Revenue</p>
-                  <p className="font-display mt-1 text-4xl text-[#95d5b2]">
-                    ₹{data.metrics.totalRevenueInr}
-                  </p>
-                </div>
-                <div className="rounded-3xl border border-[#f5efe2]/12 bg-[#0b120e] p-5">
-                  <p className="text-xs text-[#f5efe2]/60">Orders / Pending</p>
-                  <p className="font-display mt-1 text-4xl text-[#f5efe2]">
-                    {data.metrics.totalOrders} / {data.metrics.pendingOrders}
-                  </p>
-                </div>
-                <div className="rounded-3xl border border-[#f5efe2]/12 bg-[#0b120e] p-5">
-                  <p className="text-xs text-[#f5efe2]/60">Low-Stock Alerts</p>
-                  <p className="font-display mt-1 text-4xl text-[#ffc48c]">
-                    {data.metrics.lowStockCount}
-                  </p>
-                </div>
-                <div className="rounded-3xl border border-[#9c7be0]/35 bg-[#120e1b] p-5">
-                  <p className="text-xs text-[#dcc8ff]/80">
-                    Sentinel Active Alerts / Blocked IPs
-                  </p>
-                  <p className="font-display mt-1 text-4xl text-[#dcc8ff]">
-                    {data.metrics.activeThreatAlerts} / {data.metrics.blockedIpCount}
-                  </p>
-                </div>
+              <Insights orders={data.orders} refresh={loadAdmin} />
+              <div className="tools quick-controls">
+                <button
+                  onClick={() => {
+                    setStage("pending");
+                    setMethod("All methods");
+                    setOrderQuery("");
+                    setTab("orders");
+                  }}
+                >
+                  {data.metrics.pendingOrders} pending orders ↗
+                </button>
+                <button
+                  onClick={() => {
+                    setStockMode("Low stock");
+                    setStockQuery("");
+                    setTab("catalog");
+                  }}
+                >
+                  {data.metrics.lowStockCount} low-stock variants ↗
+                </button>
+                <button onClick={() => setTab("customers")}>
+                  {data.metrics.totalCustomers} customers ↗
+                </button>
+                <button onClick={() => setTab("sentinel")}>
+                  {data.metrics.activeThreatAlerts} alerts ·{" "}
+                  {data.metrics.blockedIpCount} blocked IPs ↗
+                </button>
               </div>
-
               <div className="grid gap-6 lg:grid-cols-2">
                 <div className="rounded-3xl border border-[#f5efe2]/12 bg-[#0b120e] p-6">
                   <h2 className="font-display text-2xl uppercase text-[#ffc48c]">
@@ -453,7 +531,9 @@ export default function AdminPortalPage() {
                   </h2>
                   <div className="mt-4 max-h-64 space-y-2 overflow-y-auto text-xs">
                     {data.lowStockVariants.length === 0 ? (
-                      <p className="text-[#f5efe2]/60">All SKUs well stocked.</p>
+                      <p className="text-[#f5efe2]/60">
+                        All SKUs well stocked.
+                      </p>
                     ) : (
                       data.lowStockVariants.map((v) => (
                         <div
@@ -461,7 +541,8 @@ export default function AdminPortalPage() {
                           className="flex items-center justify-between rounded-xl bg-[#070b08] px-3.5 py-2.5"
                         >
                           <span>
-                            <strong>{v.plantName}</strong> ({v.potSize}) · {v.sku}
+                            <strong>{v.plantName}</strong> ({v.potSize}) ·{" "}
+                            {v.sku}
                           </span>
                           <span className="font-bold text-[#ffc48c]">
                             {v.stock} left
@@ -539,7 +620,11 @@ export default function AdminPortalPage() {
                     ))}
                   </select>
                   <input
-                    type="url" value={newImage} onChange={e=>setNewImage(e.target.value)} placeholder="Product photo URL (https)" className="rounded-xl border border-white/15 px-3 py-2 text-xs"
+                    type="url"
+                    value={newImage}
+                    onChange={(e) => setNewImage(e.target.value)}
+                    placeholder="Product photo URL (https)"
+                    className="rounded-xl border border-white/15 px-3 py-2 text-xs"
                   />
                   <input
                     value={newTagline}
@@ -596,9 +681,63 @@ export default function AdminPortalPage() {
               </form>
 
               <div className="space-y-3">
-                {data.plants.map((p) => (
+                <div className="tools panel">
+                  <input
+                    placeholder="Search name, category or SKU"
+                    value={stockQuery}
+                    onChange={(e) => setStockQuery(e.target.value)}
+                  />
+                  <select
+                    aria-label="Inventory filter"
+                    value={stockMode}
+                    onChange={(e) => setStockMode(e.target.value)}
+                  >
+                    {[
+                      "All stock",
+                      "Low stock",
+                      "Sold out",
+                      "Hidden",
+                      "Featured",
+                    ].map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                  <span>
+                    {products.length}{" "}
+                    {products.length === 1 ? "product" : "products"}
+                  </span>
+                  <button
+                    className="pill"
+                    onClick={() =>
+                      download("stock", [
+                        [
+                          "Product",
+                          "SKU",
+                          "Size",
+                          "Price INR",
+                          "Stock",
+                          "Visible",
+                        ],
+                        ...products.flatMap((p) =>
+                          p.variants.map((v) => [
+                            p.name,
+                            v.sku,
+                            v.potSize,
+                            v.priceInr,
+                            v.stock,
+                            p.isActive ? "Yes" : "No",
+                          ]),
+                        ),
+                      ])
+                    }
+                  >
+                    Stock CSV
+                  </button>
+                </div>
+                {products.map((p) => (
                   <AdminPlantRow
-                    key={p.id}
+                    key={p.id + JSON.stringify(p.variants)}
+                    onToggle={(field) => toggle(p, field)}
                     plant={p}
                     onSaveVariant={handleUpdateVariant}
                     onDelete={() => handleDeletePlant(p.id, p.name)}
@@ -611,12 +750,71 @@ export default function AdminPortalPage() {
           {/* ORDERS QUEUE */}
           {tab === "orders" && (
             <div className="space-y-4">
-              {data.orders.length === 0 ? (
+              <div className="tools panel">
+                <input
+                  placeholder="Search order, customer or item"
+                  value={orderQuery}
+                  onChange={(e) => setOrderQuery(e.target.value)}
+                />
+                <select
+                  value={stage}
+                  aria-label="Order status"
+                  onChange={(e) => setStage(e.target.value)}
+                >
+                  {[
+                    "All statuses",
+                    "pending",
+                    "confirmed",
+                    "packed",
+                    "shipped",
+                    "delivered",
+                    "cancelled",
+                  ].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+                <select
+                  value={method}
+                  aria-label="Fulfillment method"
+                  onChange={(e) => setMethod(e.target.value)}
+                >
+                  <option>All methods</option>
+                  <option value="NURSERY_PICKUP">Pickup</option>
+                  <option value="PAY_ON_DELIVERY">Delivery</option>
+                </select>
+                <span>{queue.length} orders</span>
+                <button
+                  className="pill"
+                  onClick={() =>
+                    download("orders", [
+                      [
+                        "Order number",
+                        "Date IST",
+                        "Status",
+                        "Method",
+                        "Payment",
+                        "Total INR",
+                      ],
+                      ...queue.map((o) => [
+                        o.orderNumber,
+                        istDate(Date.parse(o.createdAt)),
+                        o.status,
+                        o.paymentMethod,
+                        o.paymentStatus,
+                        o.totalInr,
+                      ]),
+                    ])
+                  }
+                >
+                  Orders CSV
+                </button>
+              </div>
+              {queue.length === 0 ? (
                 <div className="rounded-3xl border border-[#f5efe2]/12 bg-[#0b120e] p-12 text-center text-xs text-[#f5efe2]/60">
-                  No customer orders yet. Place a test order from Checkout to manage it live here.
+                  No orders match this view.
                 </div>
               ) : (
-                data.orders.map((ord) => (
+                queue.map((ord) => (
                   <div
                     key={ord.id}
                     className="rounded-3xl border border-[#f5efe2]/12 bg-[#0b120e] p-5 text-xs"
@@ -630,15 +828,28 @@ export default function AdminPortalPage() {
                           {ord.customerEmail} · {ord.customerPhone}
                         </p>
                         <p className="mt-2 break-words">
-                          {ord.paymentMethod === "NURSERY_PICKUP" ? "Pickup at nursery" :
-                            [ord.address.line1, ord.address.line2, ord.address.city, ord.address.state, ord.address.pincode].filter(Boolean).join(", ")}
+                          {ord.paymentMethod === "NURSERY_PICKUP"
+                            ? "Pickup at nursery"
+                            : [
+                                ord.address.line1,
+                                ord.address.line2,
+                                ord.address.city,
+                                ord.address.state,
+                                ord.address.pincode,
+                              ]
+                                .filter(Boolean)
+                                .join(", ")}
                         </p>
-                        {ord.notes && <p className="mt-2 break-words text-[#ffc48c]">{ord.notes}</p>}
+                        {ord.notes && (
+                          <p className="mt-2 break-words text-[#ffc48c]">
+                            {ord.notes}
+                          </p>
+                        )}
                         <p className="mt-1 text-[#95d5b2]">
                           Items:{" "}
                           {ord.items
                             .map(
-                              (i) => `${i.plantName} (${i.potSize}) × ${i.qty}`
+                              (i) => `${i.plantName} (${i.potSize}) × ${i.qty}`,
                             )
                             .join(", ")}
                         </p>
@@ -649,6 +860,10 @@ export default function AdminPortalPage() {
                           ₹{ord.totalInr}
                         </span>
                         <select
+                          aria-label={"Update " + ord.orderNumber}
+                          disabled={["delivered", "cancelled"].includes(
+                            ord.status,
+                          )}
                           value={ord.status}
                           onChange={(e) =>
                             handleOrderStatus(ord.id, e.target.value)
@@ -662,11 +877,20 @@ export default function AdminPortalPage() {
                             "shipped",
                             "delivered",
                             "cancelled",
-                          ].filter(s => ord.paymentMethod !== "NURSERY_PICKUP" || s !== "shipped").map((s) => (
-                            <option key={s} value={s}>
-                              {ord.paymentMethod === "NURSERY_PICKUP" && s === "delivered" ? "COLLECTED" : s.toUpperCase()}
-                            </option>
-                          ))}
+                          ]
+                            .filter(
+                              (s) =>
+                                ord.paymentMethod !== "NURSERY_PICKUP" ||
+                                s !== "shipped",
+                            )
+                            .map((s) => (
+                              <option key={s} value={s}>
+                                {ord.paymentMethod === "NURSERY_PICKUP" &&
+                                s === "delivered"
+                                  ? "COLLECTED"
+                                  : s.toUpperCase()}
+                              </option>
+                            ))}
                         </select>
                       </div>
                     </div>
@@ -785,8 +1009,9 @@ export default function AdminPortalPage() {
                         )}
                       </p>
                       <p className="text-[#f5efe2]/60">
-                        {u.email} · {u.emailVerified ? "Verified" : "Unverified"} ·
-                        Failed attempts: {u.failedLoginCount}
+                        {u.email} ·{" "}
+                        {u.emailVerified ? "Verified" : "Unverified"} · Failed
+                        attempts: {u.failedLoginCount}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -943,7 +1168,9 @@ export default function AdminPortalPage() {
 
                   <div className="mt-4 space-y-2 text-xs">
                     {data.sentinel.blockedIps.length === 0 ? (
-                      <p className="text-[#f5efe2]/60">No blocked IPs active.</p>
+                      <p className="text-[#f5efe2]/60">
+                        No blocked IPs active.
+                      </p>
                     ) : (
                       data.sentinel.blockedIps.map((b) => (
                         <div
@@ -997,16 +1224,16 @@ export default function AdminPortalPage() {
                                 ev.severity === "CRITICAL"
                                   ? "bg-rose-500/25 text-rose-200"
                                   : ev.severity === "HIGH"
-                                  ? "bg-amber-500/25 text-amber-200"
-                                  : "bg-[#9c7be0]/20 text-[#dcc8ff]"
+                                    ? "bg-amber-500/25 text-amber-200"
+                                    : "bg-[#9c7be0]/20 text-[#dcc8ff]"
                               }`}
                             >
                               {ev.severity}
                             </span>
                           </div>
                           <p className="mt-0.5 text-[11px] text-[#f5efe2]/65">
-                            IP: {ev.ipAddress} · Rule: {ev.ruleTriggered} · Path:{" "}
-                            {ev.path}
+                            IP: {ev.ipAddress} · Rule: {ev.ruleTriggered} ·
+                            Path: {ev.path}
                           </p>
                           {ev.payloadExcerpt && (
                             <p className="mt-1 truncate max-w-md text-[10px] text-[#f5efe2]/45">
@@ -1074,16 +1301,18 @@ export default function AdminPortalPage() {
 }
 
 function AdminPlantRow({
+  onToggle,
   plant,
   onSaveVariant,
   onDelete,
 }: {
   plant: PlantDTO;
+  onToggle: (field: "isFeatured" | "isActive") => void;
   onSaveVariant: (
     plantId: string,
     variantId: string,
     priceInr: number,
-    stock: number
+    stock: number,
   ) => void;
   onDelete: () => void;
 }) {
@@ -1094,8 +1323,8 @@ function AdminPlantRow({
       plant.variants.map((v) => [
         v.id,
         { priceInr: v.priceInr, stock: v.stock },
-      ])
-    )
+      ]),
+    ),
   );
 
   return (
@@ -1110,14 +1339,22 @@ function AdminPlantRow({
           </p>
           <p className="text-[#f5efe2]/55">{plant.categoryName}</p>
         </div>
-        <button
-          type="button"
-          onClick={onDelete}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-500/30 px-3 py-1 text-rose-300 hover:bg-rose-500/10"
-        >
-          <Trash2 className="h-3 w-3" />
-          Delete
-        </button>
+        <div className="tools">
+          <button className="pill" onClick={() => onToggle("isActive")}>
+            {plant.isActive ? "Hide from shop" : "Show in shop"}
+          </button>
+          <button className="pill" onClick={() => onToggle("isFeatured")}>
+            {plant.isFeatured ? "Unfeature" : "Feature"}
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-500/30 px-3 py-1 text-rose-300 hover:bg-rose-500/10"
+          >
+            <Trash2 className="h-3 w-3" />
+            Delete
+          </button>
+        </div>
       </div>
 
       <div className="mt-4 grid gap-2.5 md:grid-cols-3">

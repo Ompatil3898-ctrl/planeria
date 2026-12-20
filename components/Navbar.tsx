@@ -7,7 +7,7 @@ import {
   Menu,
   ShieldAlert,
   ShoppingBag,
-  Sprout,
+
   User,
   X,
 } from "lucide-react";
@@ -24,18 +24,16 @@ export default function Navbar() {
   const totalItems = cart.reduce((sum, i) => sum + i.qty, 0);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-[#f5efe2]/10 bg-[#060907]/75 backdrop-blur-xl">
+    <header className="site-header fixed inset-x-0 top-0 z-40 border-b border-[#f5efe2]/10 bg-[#060907]/75 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-8">
         <Link
           href="/"
           className="flex items-center gap-2.5 text-[#f5efe2] transition hover:opacity-85"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#95d5b2]/40 bg-[#13221a]">
-            <Sprout className="h-4 w-4 text-[#95d5b2]" />
-          </span>
-          <span className="font-display text-2xl tracking-[0.06em] uppercase">
-            Planeria
-          </span>
+          <svg width="36" height="40" viewBox="0 0 40 44" fill="none" stroke="#d8edac" strokeWidth="1.55" strokeLinecap="round" aria-hidden="true">
+            <path d="M19 41Q18 24 28 11M19 30Q4 30 4 13Q20 15 19 30ZM20 23C15 10 26 5 36 3Q36 22 20 23ZM11 21L19 31M20 36Q21 28 34 26Q31 38 20 36Z"/>
+          </svg>
+          <span className="wordmark">Planeria</span>
         </Link>
 
         {/* Desktop Nav */}
@@ -49,6 +47,7 @@ export default function Navbar() {
           <Link href="/#supplies" className="transition hover:text-[#95d5b2]">
             Supplies
           </Link>
+          <Link href="/#finder">Plant finder</Link>
           <Link
             href="/wishlist"
             className="flex items-center gap-1.5 transition hover:text-[#ff7fb0]"
@@ -131,6 +130,7 @@ export default function Navbar() {
             >
               Plants Catalog
             </Link>
+            <Link href="/#finder" onClick={()=>setMobileOpen(false)}>Plant finder</Link>
             <Link
               href="/#supplies"
               onClick={() => setMobileOpen(false)}

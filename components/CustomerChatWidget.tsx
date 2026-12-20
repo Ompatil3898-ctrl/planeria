@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, Send, Sprout, X } from "lucide-react";
@@ -17,6 +18,7 @@ interface ChatMsg {
 }
 
 export default function CustomerChatWidget() {
+  const staffPage = usePathname()==="/admin";
   const isChatOpen = usePlaneriaStore((s) => s.isChatOpen);
   const setChatOpen = usePlaneriaStore((s) => s.setChatOpen);
   const { user } = usePlaneriaAuth();
@@ -27,7 +29,7 @@ export default function CustomerChatWidget() {
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!isChatOpen || !user) return;
+    if (staffPage || !isChatOpen || !user) return;
     const es = new EventSource("/api/chat/stream");
     es.onmessage = (ev) => {
       try {
@@ -42,7 +44,7 @@ export default function CustomerChatWidget() {
       }
     };
     return () => es.close();
-  }, [isChatOpen, user]);
+  }, [isChatOpen, user, staffPage]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -76,6 +78,7 @@ export default function CustomerChatWidget() {
     }
   };
 
+  if(staffPage)return null;
   return (
     <div className="fixed bottom-5 left-5 z-40">
       {!isChatOpen ? (

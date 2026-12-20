@@ -2,7 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { ArrowRight, Volume2, VolumeX } from "lucide-react";
+import { butterfly } from "./Butterfly";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Pause,
+  Play,
+  ChevronRight,
+  ChevronLeft,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 
 /**
  * Generates an 8x7 procedural botanical sprite atlas (1024x896) with zero external fetches.
@@ -26,7 +36,7 @@ function buildBotanicalAtlas(mirrored = false): HTMLCanvasElement {
     cy: number,
     colors: string[],
     kind: "raceme" | "blossom" | "grape" | "leaf" | "sparkle",
-    variant: number
+    variant: number,
   ) => {
     ctx.save();
     ctx.translate(cx, cy);
@@ -49,7 +59,7 @@ function buildBotanicalAtlas(mirrored = false): HTMLCanvasElement {
     if (kind === "leaf") {
       // Conservatory botanical foliage: emerald, sage, deep forest, plum highlight
       for (let i = 0; i < 6; i++) {
-        const a = ((i / 6) * Math.PI * 2) + variant * 0.4;
+        const a = (i / 6) * Math.PI * 2 + variant * 0.4;
         const len = 24 + (i % 3) * 10;
         ctx.save();
         ctx.rotate(a);
@@ -149,7 +159,7 @@ function buildBotanicalAtlas(mirrored = false): HTMLCanvasElement {
             ? ["#F0A060", "#FFD8A8"]
             : ["#FF7FB0", "#FFC2DE", "#D8466E"],
           c % 2 === 0 ? "grape" : "blossom",
-          c
+          c,
         );
       } else if (r === 1) {
         drawCluster(cx, cy, ["#D8466E", "#FF7FB0", "#FFC2DE"], "blossom", c);
@@ -163,7 +173,7 @@ function buildBotanicalAtlas(mirrored = false): HTMLCanvasElement {
             ? ["#FF7FB0", "#FFC2DE"]
             : ["#6E4FC8", "#9C7BE0", "#DCC8FF"],
           c % 2 === 0 ? "blossom" : "raceme",
-          c
+          c,
         );
       } else if (r === 4) {
         drawCluster(
@@ -171,7 +181,7 @@ function buildBotanicalAtlas(mirrored = false): HTMLCanvasElement {
           cy,
           ["#DCC8FF", "#f5efe2", "#95D5B2"],
           c % 3 === 0 ? "grape" : "raceme",
-          c
+          c,
         );
       } else if (r === 5) {
         if (c === 7) {
@@ -196,7 +206,7 @@ function buildBotanicalAtlas(mirrored = false): HTMLCanvasElement {
             ? ["#52B788", "#95D5B2", "#2D6A4F"]
             : ["#9C7BE0", "#FF7FB0", "#DCC8FF"],
           c % 2 === 0 ? "leaf" : "raceme",
-          c
+          c,
         );
       }
     }
@@ -230,8 +240,28 @@ export default function CanopyHero({
 }) {
   const valleyRef = useRef<HTMLDivElement | null>(null);
   const petalsRef = useRef<HTMLCanvasElement | null>(null);
-  const [scene,setScene]=useState(0);
-  const scenes=[["leaf","Monstera","monstera"],["lily","Peace lily","peace-lily"],["rose","Desi rose","rose-desi"]];
+  const [scene, setScene] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  const scenes = [
+    [
+      "dawn",
+      "Monstera",
+      "monstera",
+      "Bring home",
+      "a little wild.",
+      "Tropical foliage",
+    ],
+    [
+      "lily",
+      "Peace lily",
+      "peace-lily",
+      "Make room",
+      "for calm.",
+      "Indoor blooms",
+    ],
+    ["rose", "Desi rose", "rose-desi", "Wake up", "to roses.", "Garden blooms"],
+  ];
   const [loaded, setLoaded] = useState(false);
   const [uiOn, setUiOn] = useState(false);
   const [isHoveringGo, setIsHoveringGo] = useState(false);
@@ -250,12 +280,18 @@ export default function CanopyHero({
       filter.frequency.setTargetAtTime(
         isHoveringGo ? 340 : 1200,
         ctx.currentTime,
-        0.2
+        0.2,
       );
     }
   }, [isHoveringGo, soundOn]);
 
-  useEffect(()=>()=>{void audioCtxRef.current?.ctx.close();audioCtxRef.current=null;},[]);
+  useEffect(
+    () => () => {
+      void audioCtxRef.current?.ctx.close();
+      audioCtxRef.current = null;
+    },
+    [],
+  );
   const toggleSound = () => {
     if (!soundOn) {
       try {
@@ -291,7 +327,7 @@ export default function CanopyHero({
           audioCtxRef.current.master.gain.setTargetAtTime(
             0.05,
             audioCtxRef.current.ctx.currentTime,
-            0.3
+            0.3,
           );
         }
         setSoundOn(true);
@@ -303,7 +339,7 @@ export default function CanopyHero({
         audioCtxRef.current.master.gain.setTargetAtTime(
           0.0001,
           audioCtxRef.current.ctx.currentTime,
-          0.25
+          0.25,
         );
       }
       setSoundOn(false);
@@ -330,7 +366,11 @@ export default function CanopyHero({
 
     // Build 3D WebGL Botanical Canopy
     try {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !window.WebGL2RenderingContext) throw new Error("Static scene");
+      if (
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        !window.WebGL2RenderingContext
+      )
+        throw new Error("Static scene");
       const width = container.clientWidth || window.innerWidth;
       const height = container.clientHeight || window.innerHeight;
 
@@ -361,7 +401,7 @@ export default function CanopyHero({
           new THREE.Vector3(-0.6, 1.5, -18),
           new THREE.Vector3(0, 1.5, -28),
         ],
-        true
+        true,
       );
 
       atlasA = new THREE.CanvasTexture(buildBotanicalAtlas(false));
@@ -369,7 +409,7 @@ export default function CanopyHero({
       atlasA.flipY = false;
       atlasB.flipY = false;
 
-      const POINT_COUNT = width<700 ? 1100 : 2800;
+      const POINT_COUNT = width < 700 ? 1100 : 2800;
       const positions = new Float32Array(POINT_COUNT * 3);
       const dispersed = new Float32Array(POINT_COUNT * 3);
       const seeds = new Float32Array(POINT_COUNT);
@@ -407,10 +447,13 @@ export default function CanopyHero({
       }
 
       pointsGeo = new THREE.BufferGeometry();
-      pointsGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      pointsGeo.setAttribute(
+        "position",
+        new THREE.BufferAttribute(positions, 3),
+      );
       pointsGeo.setAttribute(
         "aDispersed",
-        new THREE.BufferAttribute(dispersed, 3)
+        new THREE.BufferAttribute(dispersed, 3),
       );
       pointsGeo.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
       pointsGeo.setAttribute("aPool", new THREE.BufferAttribute(pools, 1));
@@ -539,13 +582,26 @@ export default function CanopyHero({
 
       const points = new THREE.Points(pointsGeo, pointsMat);
       scene.add(points);
+      const flight = new THREE.Scene();
+      const flightCamera = new THREE.PerspectiveCamera(42, 1, 0.1, 10);
+      flightCamera.position.z = 2.6;
+      const visitor = butterfly();
+      const sun = new THREE.DirectionalLight(0xffe5b0, 2.3);
+      sun.position.set(2, -3, 3);
+      flight.add(
+        visitor.root,
+        sun,
+        new THREE.HemisphereLight(0xfff6da, 0x708866, 1.65),
+      );
+      renderer.autoClear = false;
+      let clock = 0;
 
       // 2D Falling Petals setup
       const pCtx = petalCanvas.getContext("2d")!;
       const petalColors: [string, string][] = [
-        ["#c93a7c", "#ffc2de"],
-        ["#d8466e", "#ffd0d9"],
-        ["#7c4ad0", "#e0cbff"],
+        ["#999a32", "#fff2b3"],
+        ["#af7322", "#ffd39d"],
+        ["#8ba242", "#f5ffcf"],
         ["#e2804a", "#ffdcb4"],
         ["#40916c", "#d8f3dc"],
       ];
@@ -564,10 +620,24 @@ export default function CanopyHero({
         octx.fillStyle = grad;
         octx.beginPath();
         octx.moveTo(0, s * 0.9);
-        octx.bezierCurveTo(s * 0.95, s * 0.2, s * 0.85, -s * 0.75, 0.08 * s, -s * 0.9);
+        octx.bezierCurveTo(
+          s * 0.95,
+          s * 0.2,
+          s * 0.85,
+          -s * 0.75,
+          0.08 * s,
+          -s * 0.9,
+        );
         octx.lineTo(0, -s * 0.72);
         octx.lineTo(-0.08 * s, -s * 0.9);
-        octx.bezierCurveTo(-s * 0.85, -s * 0.75, -s * 0.95, s * 0.2, 0, s * 0.9);
+        octx.bezierCurveTo(
+          -s * 0.85,
+          -s * 0.75,
+          -s * 0.95,
+          s * 0.2,
+          0,
+          s * 0.9,
+        );
         octx.fill();
         return off;
       };
@@ -591,19 +661,24 @@ export default function CanopyHero({
         const vw = container.clientWidth || cw;
         const vh = container.clientHeight || ch;
         camera.aspect = vw / vh;
+        flightCamera.aspect = vw / vh;
+        flightCamera.updateProjectionMatrix();
         camera.updateProjectionMatrix();
         renderer?.setSize(vw, vh);
       };
       resizeAll();
 
-      const petalCount = Math.min(80, Math.max(32, Math.floor((cw * ch) / 19000)));
+      const petalCount = Math.min(
+        42,
+        Math.max(14, Math.floor((cw * ch) / 35000)),
+      );
       const petals: Petal[] = Array.from({ length: petalCount }, () => {
         const z = Math.random();
         return {
           x: Math.random() * cw,
           y: Math.random() * ch,
           z,
-          size: 9 + z * z * 34,
+          size: 4 + z * z * 20,
           speed: 18 + z * 42 + Math.random() * 10,
           swayAmp: 14 + Math.random() * 26,
           swayFreq: 0.5 + Math.random() * 0.9,
@@ -635,20 +710,28 @@ export default function CanopyHero({
       window.addEventListener("resize", resizeAll);
 
       // Trigger intro reveal cleanly
-      const loadTimer=setTimeout(() => setLoaded(true), 50);
-      const showTimer=setTimeout(() => setUiOn(true), 140);
+      const loadTimer = setTimeout(() => setLoaded(true), 50);
+      const showTimer = setTimeout(() => setUiOn(true), 140);
 
+      const depth =
+        container.parentElement?.querySelector<HTMLElement>(".hero-depth");
       let lastTs = performance.now();
       let introScale = 0.05;
       let petalAlpha = 0;
 
       const tick = (now: number) => {
-        if(document.hidden || window.scrollY > window.innerHeight+100) {
-          rafId=requestAnimationFrame(tick);return;
+        if (
+          pausedRef.current ||
+          document.hidden ||
+          window.scrollY > window.innerHeight + 100
+        ) {
+          rafId = requestAnimationFrame(tick);
+          return;
         }
         const dt = Math.max(0, Math.min(0.05, (now - lastTs) / 1000));
         lastTs = now;
-        const elapsed = now / 1000;
+        clock += dt;
+        const elapsed = clock;
 
         introScale += (1 - introScale) * Math.min(1, dt * 2.2);
         pointer.animX += (pointer.x - pointer.animX) * Math.min(1, dt * 6);
@@ -662,7 +745,8 @@ export default function CanopyHero({
         if (!hoverStateRef.current) {
           autoDrift += dt * 0.014;
         }
-        scrollProgress += (targetScrollProgress - scrollProgress) * Math.min(1, dt * 5);
+        scrollProgress +=
+          (targetScrollProgress - scrollProgress) * Math.min(1, dt * 5);
 
         const splineU = (autoDrift + scrollProgress * 0.45) % 1;
         const camPos = spline.getPointAt(splineU);
@@ -682,7 +766,26 @@ export default function CanopyHero({
           pointsMat.uniforms.uIntro.value = introScale;
         }
 
+        renderer?.clear();
         renderer?.render(scene, camera);
+        visitor.fly(
+          clock,
+          scrollProgress,
+          pointer.animX,
+          pointer.animY,
+          camera.aspect,
+        );
+        renderer?.clearDepth();
+        renderer?.render(flight, flightCamera);
+        if (depth)
+          depth.style.transform =
+            "translate3d(" +
+            (pointer.animX - 0.5) * -21 +
+            "px," +
+            ((pointer.animY - 0.5) * 18 + scrollProgress * ch * 0.23) +
+            "px,0) scale(" +
+            (1.03 + scrollProgress * 0.09) +
+            ")";
 
         // Render 2D Falling Petals
         pCtx.clearRect(0, 0, cw, ch);
@@ -739,10 +842,12 @@ export default function CanopyHero({
 
       return () => {
         cancelAnimationFrame(rafId);
-        clearTimeout(loadTimer);clearTimeout(showTimer);
+        clearTimeout(loadTimer);
+        clearTimeout(showTimer);
         window.removeEventListener("pointermove", onPointerMove);
         window.removeEventListener("scroll", onScroll);
         window.removeEventListener("resize", resizeAll);
+        visitor.dispose();
         pointsGeo?.dispose();
         pointsMat?.dispose();
         atlasA?.dispose();
@@ -768,16 +873,31 @@ export default function CanopyHero({
     }
     const target = document.getElementById("catalog");
     if (target) {
-      target.scrollIntoView({ behavior: "smooth" });
+      target.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
     }
   };
 
   return (
     <section
       id="hero-canopy"
+      data-paused={paused}
+      data-scene={scene}
       className="relative isolate h-[100svh] min-h-[640px] w-full overflow-hidden bg-[#060907]"
     >
-      <div key={scene} className="hero-photo" aria-hidden style={{backgroundImage:"url(/catalog/"+scenes[scene][0]+".webp)"}}/>
+      <div className="hero-depth" aria-hidden>
+        {scenes.map(([key], i) => (
+          <div
+            key={key}
+            data-active={scene === i}
+            className="hero-photo"
+            style={{ backgroundImage: "url(/catalog/" + key + ".webp)" }}
+          />
+        ))}
+      </div>
       {/* Preloader Curtain */}
       <div
         className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/30 transition-opacity duration-500 ${
@@ -791,7 +911,7 @@ export default function CanopyHero({
       <div
         ref={valleyRef}
         aria-hidden="true"
-        className="canopy absolute inset-0 z-0 [&_canvas]:h-full [&_canvas]:w-full [&_canvas]:scale-y-[-1]"
+        className="canopy pointer-events-none absolute inset-0 z-[2] [&_canvas]:h-full [&_canvas]:w-full [&_canvas]:scale-y-[-1]"
       />
 
       {/* Atmospheric vignette keeping central editorial typography crisp */}
@@ -808,28 +928,83 @@ export default function CanopyHero({
       />
 
       <div className="hero-copy">
-        <p className="eyebrow">Planeria &nbsp; / &nbsp; Botanical nursery</p>
-        <h1>Bring home<br/><em>a little wild.</em></h1>
-        <p className="intro">From trailing greens to courtyard blooms, find plants that feel at home in your space.</p>
-        <button type="button" className="shop-action" onClick={handleGoClick}
-          onMouseEnter={()=>setIsHoveringGo(true)} onMouseLeave={()=>setIsHoveringGo(false)}>
-          Explore the nursery <ArrowRight size={19}/>
-        </button>
-      </div>
-      <div className="scene-picker">
-        <a key={scene} href={"/plants/"+scenes[scene][2]}>{scenes[scene][1]} ↗︎</a>
-        <div className="flex gap-2">
-        {scenes.map(([key,title],i)=><button key={key} aria-label={"Show "+title} aria-pressed={scene===i} onClick={()=>setScene(i)} style={{backgroundImage:"url(/catalog/"+key+".webp)"}}/>)}
+        <p className="eyebrow">
+          <i /> Botanical nursery
+        </p>
+        <h1 key={scene} aria-live="polite">
+          {scenes[scene][3]}
+          <br />
+          <em>{scenes[scene][4]}</em>
+        </h1>
+        <p className="intro">
+          From trailing greens to courtyard blooms, find plants that feel at
+          home in your space.
+        </p>
+        <div className="hero-actions">
+          <button
+            type="button"
+            className="shop-action"
+            onClick={handleGoClick}
+            onMouseEnter={() => setIsHoveringGo(true)}
+            onMouseLeave={() => setIsHoveringGo(false)}
+          >
+            Explore the nursery <ArrowRight size={18} />
+          </button>
+          <a href="#finder">
+            Find my plant <ArrowUpRight size={16} />
+          </a>
         </div>
       </div>
-      {/* Bottom Right Scroll + Sound Corner Control */}
-      <div
-        className={`absolute bottom-6 right-6 z-[4] flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.16em] text-[#f5efe2]/85 transition-opacity duration-[1600ms] md:bottom-10 md:right-11 ${
-          uiOn ? "opacity-100" : "opacity-0"
-        }`}
-      >
-        <span className="hidden md:inline">Scroll to explore</span>
-        <span className="h-6 w-px bg-[#f5efe2]/45" />
+      <div className="scene-picker">
+        <div className="scene-line">
+          <span>
+            0{scene + 1} <i /> 03
+          </span>
+          <div>
+            {scenes.map(([key, title], i) => (
+              <button
+                key={key}
+                aria-label={"Show " + title}
+                aria-pressed={scene === i}
+                onClick={() => setScene(i)}
+                style={{ backgroundImage: "url(/catalog/" + key + ".webp)" }}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="scene-title">
+          <a key={scene} href={"/plants/" + scenes[scene][2]}>
+            <small>{scenes[scene][5]}</small>
+            {scenes[scene][1]} <ArrowUpRight size={18} />
+          </a>
+          <button
+            type="button"
+            aria-label="Previous scene"
+            onClick={() => setScene((scene + 2) % 3)}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next scene"
+            onClick={() => setScene((scene + 1) % 3)}
+          >
+            <ChevronRight size={18} />
+          </button>
+        </div>
+      </div>
+      <div className={"hero-controls " + (uiOn ? "opacity-100" : "opacity-0")}>
+        <button
+          className="motion-toggle"
+          type="button"
+          aria-label={paused ? "Resume animation" : "Pause animation"}
+          onClick={() => {
+            pausedRef.current = !paused;
+            setPaused(!paused);
+          }}
+        >
+          {paused ? <Play size={13} /> : <Pause size={13} />}
+        </button>
         <button
           type="button"
           onClick={toggleSound}

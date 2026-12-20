@@ -11,6 +11,7 @@ import {
 
 } from "lucide-react";
 import type { PlantDTO } from "@/lib/store-queries";
+import {GardenFinder} from "./Garden";
 import PlantCard from "./PlantCard";
 
 interface CategoryRow {
@@ -55,7 +56,7 @@ export default function CatalogExplorer({
       if (difficultyFilter !== "all" && p.difficulty !== difficultyFilter) {
         return false;
       }
-      if (petSafeOnly && !p.petSafe) return false;
+      if (petSafeOnly && (!p.petSafe || p.categoryKind!=="plant")) return false;
       if (basePrice > maxPrice) return false;
       if (q) {
         const hay = `${p.name} ${p.scientificName} ${p.shortTagline} ${p.categoryName} ${p.careGuide}`.toLowerCase();
@@ -100,6 +101,7 @@ export default function CatalogExplorer({
           <span>{title} ↗︎</span>
         </a>)}
       </section>
+      <GardenFinder plants={plants}/>
       {/* Main Filterable Catalog Section */}
       <section id="catalog" className="mx-auto max-w-7xl px-4 py-16 sm:px-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
@@ -256,7 +258,7 @@ export default function CatalogExplorer({
           </div>
         </div>
 
-        {/* Results Grid */}
+        <p aria-live="polite" className="mt-6 text-xs text-[#cadbb4]">{filteredPlants.length} results</p>
         {filteredPlants.length === 0 ? (
           <div className="mt-12 rounded-3xl border border-[#f5efe2]/10 bg-[#0b120e] p-12 text-center">
             <Leaf className="mx-auto h-10 w-10 text-[#95d5b2]/45" />
