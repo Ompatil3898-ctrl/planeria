@@ -19,7 +19,13 @@ node --env-file=.env.local node_modules/drizzle-kit/bin.cjs migrate
 npm run dev
 ```
 
-Visit http://localhost:3000. The first request seeds the catalog and offers. If the admin password is set before startup, the initial account is admin@planeria.invalid. Use the configured password at /login, then open /admin. Changing the variable later does not rotate the saved password. Customers register through /signup.
+Visit http://localhost:3000. The first request seeds the catalog and offers. If the admin password is set before startup, the initial account is admin@planeria.invalid. Use the configured password at /login, then open /admin. For initial setup, use at least 16 characters. Customers register through /signup.
+
+## Rotating the nursery admin password
+
+For the existing verified nursery administrator on planeria.vercel.app, rotate PLANERIA_ADMIN_PASSWORD in the Vercel Production environment and redeploy the current main branch. Use a unique single-line value of 8–128 characters, preferably at least 16. A successful Next.js production build checks the credential against Better Auth and syncs a changed value inside a transaction. This happens during the build, before promotion. A rollback of the web deployment will not undo a password change.
+
+The build logs show the sync outcome without the password. A change expires prior nursery admin sessions, resets that account's failed-login counter and creates an audit entry. An unchanged value preserves sessions and lockouts. Local and preview builds skip the sync. Test this behavior with `node --env-file=.env.local tests/admin-rotation.mjs` against a disposable local instance only.
 
 ## Configuration
 
